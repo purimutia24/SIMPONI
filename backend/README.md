@@ -49,16 +49,17 @@ where appropriate):
   query parameters (SQLite is rejected on Vercel because its filesystem is
   ephemeral)
 - `SECRET_KEY`: a unique random value of at least 32 characters
-- `FRONTEND_RESET_URL=https://simponi-frontend.vercel.app/reset-password`
-- `FRONTEND_VERIFY_URL=https://simponi-frontend.vercel.app/verify-email`
+- `FRONTEND_RESET_URL=https://simponifrontend.vercel.app/reset-password`
+- `FRONTEND_VERIFY_URL=https://simponifrontend.vercel.app/verify-email`
 - Email provider settings (`SMTP_*`, or `EMAIL_PROVIDER=resend`,
   `RESEND_API_KEY`, and `EMAIL_FROM`) if registration and recovery emails are
   enabled
 
-The CORS allowlist already includes the production frontend and the local Vite
-origins. For local Blob testing, link the backend project with the Vercel CLI
-and run it with `vercel dev` so the Blob development credentials are available.
-Use a separate private Blob store for Preview and Production data.
+The CORS allowlist permits only `https://simponifrontend.vercel.app` and the
+local Vite origins `http://localhost:5173` and `http://127.0.0.1:5173`.
+For local Blob testing, link the backend project with the Vercel CLI and run
+it with `vercel dev` so the Blob development credentials are available. Use a
+separate private Blob store for Preview and Production data.
 
 ## SMTP password reset
 
@@ -124,7 +125,7 @@ hanya berisi metadata dan cuplikan feed (`title`, `link`, `source`,
 `description`, `published_at`, dan `image`); detail artikel tetap dibuka dari
 `link` sumber asli. URL dideduplikasi dan hasil diurutkan dari yang terbaru.
 Timeout feed dapat diubah melalui `NEWS_REQUEST_TIMEOUT`. CORS hanya
-mengizinkan `https://simponi-frontend.vercel.app` dan frontend lokal pada
+mengizinkan `https://simponifrontend.vercel.app` dan frontend lokal pada
 `http://localhost:5173` atau `http://127.0.0.1:5173`.
 
 ## Pusat Bantuan (FAQ)
