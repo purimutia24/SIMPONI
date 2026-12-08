@@ -32,16 +32,11 @@ app = FastAPI(
 
 # ─── Middleware ────────────────────────────────────────────────────────────────
 
-default_origins = [
+frontend_origins = [
+    "https://simponi-frontend.vercel.app",
     "http://localhost:5173",
     "http://127.0.0.1:5173",
 ]
-configured_origins = [
-    origin.strip().rstrip("/")
-    for origin in os.getenv("FRONTEND_ORIGINS", "").split(",")
-    if origin.strip()
-]
-frontend_origins = list(dict.fromkeys(default_origins + configured_origins))
 
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.add_middleware(

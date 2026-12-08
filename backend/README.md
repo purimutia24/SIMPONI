@@ -19,6 +19,10 @@ uvicorn app.main:app --reload
 ```
 
 The default database is local SQLite. To use MySQL, set `DATABASE_URL` in `.env` and make sure the database exists. The MySQL driver is included in `requirements.txt`.
+For TiDB Cloud, use a `mysql+pymysql` URL with TLS enabled. On Linux, supply
+the system CA bundle with `ssl_ca=/etc/ssl/certs/ca-certificates.crt` and
+`ssl_verify_cert=true`. Keep database credentials in `.env` or the deployment
+platform's secret settings, never in source control.
 
 To generate a signing key, run `python -c 'import secrets; print(secrets.token_urlsafe(48))'` and put its output in `.env`. Set `APP_ENV=production` in production; the API rejects a missing or short `SECRET_KEY` in that mode.
 
@@ -85,8 +89,9 @@ dengan topik pernikahan dini, perkawinan anak, dan dispensasi kawin. Response
 hanya berisi metadata dan cuplikan feed (`title`, `link`, `source`,
 `description`, `published_at`, dan `image`); detail artikel tetap dibuka dari
 `link` sumber asli. URL dideduplikasi dan hasil diurutkan dari yang terbaru.
-Timeout feed dapat diubah melalui `NEWS_REQUEST_TIMEOUT`. CORS mengikuti
-`FRONTEND_ORIGINS` yang juga digunakan endpoint lain.
+Timeout feed dapat diubah melalui `NEWS_REQUEST_TIMEOUT`. CORS hanya
+mengizinkan `https://simponi-frontend.vercel.app` dan frontend lokal pada
+`http://localhost:5173` atau `http://127.0.0.1:5173`.
 
 ## Pusat Bantuan (FAQ)
 
