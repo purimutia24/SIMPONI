@@ -16,6 +16,12 @@ SQLALCHEMY_DATABASE_URL = os.getenv(
     f"sqlite:///{BASE_DIR / 'simponi.db'}",
 )
 
+def ensure_database_configured() -> None:
+    if os.getenv("VERCEL") == "1" and SQLALCHEMY_DATABASE_URL.startswith("sqlite"):
+        raise RuntimeError(
+            "DATABASE_URL harus menunjuk ke database persisten saat backend berjalan di Vercel"
+        )
+
 connect_args = {"check_same_thread": False} if SQLALCHEMY_DATABASE_URL.startswith("sqlite") else {}
 engine = create_engine(SQLALCHEMY_DATABASE_URL, connect_args=connect_args, pool_pre_ping=True)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)

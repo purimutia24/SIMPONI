@@ -1,23 +1,26 @@
+import asyncio
 import mimetypes
 import os
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from starlette.middleware.gzip import GZipMiddleware
 from sqlalchemy import inspect, select, text
 from pathlib import Path
 
-from app.database import Base, SessionLocal, engine
+from app.database import Base, SessionLocal, engine, ensure_database_configured
+from app.file_storage import ensure_file_storage_ready, read_file
 from app.models import User
 import app.models
 from app.routers import admin, auth, faqs, news, reports, statistik
 from app.report_scope import backfill_report_district_codes
-from app.security import hash_password
+from app.security import hash_password, validate_secret_key, verify_upload_url
 
-is_production = os.getenv("APP_ENV", os.getenv("ENVIRONMENT", "development")).lower() in {
-    "production", "prod"
-}
+is_production = os.getenv("VERCEL") == "1" or os.getenv(
+    "APP_ENV",
+    os.getenv("ENVIRONMENT", "development"),
+).lower() in {"production", "prod"}
 
 app = FastAPI(
     title="SIMPONI — Sistem Pelaporan Pernikahan Dini",
@@ -50,7 +53,6 @@ app.add_middleware(
 
 # ─── Upload directory ─────────────────────────────────────────────────────────
 UPLOAD_DIR = Path(__file__).resolve().parents[1] / "uploads"
-UPLOAD_DIR.mkdir(exist_ok=True)
 
 
 def ensure_report_photo_column(database_engine=engine):
@@ -94,6 +96,10 @@ app.include_router(news.router,      prefix="/api/v1",           tags=["Berita"]
 @app.on_event("startup")
 def initialize_database():
     """Buat semua tabel (idempoten) dan seed akun Admin Pemprov jika belum ada."""
+    ensure_database_configured()
+    ensure_file_storage_ready()
+    if is_production:
+        validate_secret_key()
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
@@ -275,18 +281,31 @@ def health_check():
 
 # ─── Serve Upload Files ────────────────────────────────────────────────────────
 @app.get("/uploads/{filename}", tags=["Dokumen"])
-def serve_upload(filename: str):
-    """Download / tampilkan dokumen pendukung yang diunggah pelapor."""
+async def serve_upload(
+    filename: str,
+    expires: int | None = Query(default=None),
+    signature: str | None = Query(default=None),
+):
+    """Serve private uploads through short-lived signed URLs."""
     if Path(filename).name != filename:
         raise HTTPException(status_code=404, detail="File tidak ditemukan")
+    pathname = f"uploads/{filename}"
+    if not verify_upload_url(pathname, expires, signature):
+        raise HTTPException(status_code=403, detail="Tautan file tidak valid atau kedaluwarsa")
     file_path = UPLOAD_DIR / filename
-    if not file_path.exists() or not file_path.is_file():
+    try:
+        content, stored_media_type = await asyncio.to_thread(read_file, pathname, file_path)
+    except FileNotFoundError:
         raise HTTPException(status_code=404, detail="File tidak ditemukan")
-    media_type, _ = mimetypes.guess_type(file_path.name)
+    media_type = stored_media_type or mimetypes.guess_type(file_path.name)[0]
     is_image = bool(media_type and media_type.startswith("image/"))
-    return FileResponse(
-        path=str(file_path),
-        filename=None if is_image else filename,
-        media_type=media_type,
-        content_disposition_type="inline" if is_image else "attachment",
+    disposition = "inline" if is_image else "attachment"
+    return Response(
+        content,
+        media_type=media_type or "application/octet-stream",
+        headers={
+            "Content-Disposition": f'{disposition}; filename="{filename}"',
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
     )

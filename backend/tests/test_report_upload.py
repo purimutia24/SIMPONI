@@ -1,7 +1,9 @@
+import asyncio
 import io
 import tempfile
 import unittest
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 from unittest.mock import patch
 
 from fastapi import HTTPException, UploadFile
@@ -110,10 +112,31 @@ class ReportUploadTests(unittest.TestCase):
         self.assertTrue(report.foto_bukti_awal.endswith(".jpg"))
         self.assertTrue(report.dokumen_pendukung.endswith(".pdf"))
         response = ReportResponse.model_validate(report)
-        self.assertEqual(response.foto_bukti_awal, report.foto_bukti_awal)
-        served_photo = serve_upload(Path(report.foto_bukti_awal).name)
+        signed_url = urlsplit(response.foto_bukti_awal)
+        self.assertEqual(signed_url.path, report.foto_bukti_awal)
+        query = parse_qs(signed_url.query)
+        served_photo = asyncio.run(serve_upload(
+            Path(report.foto_bukti_awal).name,
+            int(query["expires"][0]),
+            query["signature"][0],
+        ))
         self.assertNotIn("attachment", served_photo.headers.get("content-disposition", ""))
         self.assertIn("image/jpeg", served_photo.headers["content-type"])
+
+    def test_upload_requires_a_valid_unexpired_signature(self):
+        upload = UploadFile(file=io.BytesIO(b"test image"), filename="bukti.jpg")
+        report = self.create_report(foto_bukti_awal=upload)
+        response = ReportResponse.model_validate(report)
+        query = parse_qs(urlsplit(response.foto_bukti_awal).query)
+
+        with self.assertRaises(HTTPException) as error:
+            asyncio.run(serve_upload(
+                Path(report.foto_bukti_awal).name,
+                int(query["expires"][0]) - 1,
+                query["signature"][0],
+            ))
+
+        self.assertEqual(error.exception.status_code, 403)
 
     def test_legacy_document_upload_field_still_works(self):
         document = UploadFile(file=io.BytesIO(b"test image"), filename="bukti.png")

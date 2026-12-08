@@ -3,6 +3,8 @@ from typing import Literal, Optional
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.security import sign_upload_url
+
 # Skema untuk Data Pernikahan Dini (menyesuaikan kolom Excel)
 class PernikahanDiniResponse(BaseModel):
     # Sesuaikan atribut di bawah ini dengan nama kolom asli di file JSON/Excel-mu
@@ -95,6 +97,11 @@ class UserResponse(BaseModel):
     email_verified: bool
 
     model_config = ConfigDict(from_attributes=True)
+
+    @field_validator("profile_photo")
+    @classmethod
+    def sign_profile_photo_url(cls, value: str | None) -> str | None:
+        return sign_upload_url(value) if value else value
 
 
 class TokenResponse(BaseModel):
@@ -197,6 +204,11 @@ class ReportResponse(BaseModel):
     histories: list[HistoryResponse] = []
 
     model_config = ConfigDict(from_attributes=True)
+
+    @field_validator("dokumen_pendukung", "foto_bukti_awal")
+    @classmethod
+    def sign_attachment_url(cls, value: str | None) -> str | None:
+        return sign_upload_url(value) if value else value
 
 
 class OfficerCreate(BaseModel):

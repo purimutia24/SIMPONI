@@ -1,5 +1,7 @@
 import unittest
+import tempfile
 from unittest.mock import MagicMock, patch
+from pathlib import Path
 from urllib.request import Request as UrlRequest
 
 from fastapi import FastAPI
@@ -153,6 +155,29 @@ class NewsImageTests(unittest.TestCase):
                 invalid_image_response = client.get("/api/v1/news/images/../../main.py")
 
         self.assertEqual(invalid_image_response.status_code, 404)
+
+    def test_news_without_packaged_fallback_images_omit_missing_image_urls(self):
+        payload = b"""<?xml version="1.0" encoding="UTF-8"?>
+        <rss version="2.0">
+          <channel>
+            <item>
+              <title>Berita: Pernikahan dini di Jawa Barat</title>
+              <link>https://example.test/berita</link>
+            </item>
+          </channel>
+        </rss>
+        """
+        app = FastAPI()
+        app.include_router(news.router, prefix="/api/v1")
+
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            with patch.object(news, "NEWS_IMAGE_DIR", Path(temporary_directory)):
+                with patch("app.routers.news._fetch_feed", return_value=_parse_feed(payload)):
+                    with TestClient(app) as client:
+                        response = client.get("/api/v1/news")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()[0]["image"], "")
 
 
 if __name__ == "__main__":

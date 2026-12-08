@@ -325,15 +325,22 @@ def get_news(
     )
     results = []
     used_local_images: set[str] = set()
+    available_local_images = tuple(
+        image_name
+        for image_name in NEWS_LOCAL_IMAGES
+        if (NEWS_IMAGE_DIR / image_name).is_file()
+    )
     for article in sorted_articles[:limit]:
         result = {key: value for key, value in article.items() if not key.startswith("_")}
-        if not result["image"]:
+        if not result["image"] and available_local_images:
             start_index = int.from_bytes(
                 hashlib.sha256(str(article["link"]).encode("utf-8")).digest()[:4],
                 "big",
-            ) % len(NEWS_LOCAL_IMAGES)
-            for offset in range(len(NEWS_LOCAL_IMAGES)):
-                image_name = NEWS_LOCAL_IMAGES[(start_index + offset) % len(NEWS_LOCAL_IMAGES)]
+            ) % len(available_local_images)
+            for offset in range(len(available_local_images)):
+                image_name = available_local_images[
+                    (start_index + offset) % len(available_local_images)
+                ]
                 if image_name not in used_local_images:
                     used_local_images.add(image_name)
                     result["image"] = str(

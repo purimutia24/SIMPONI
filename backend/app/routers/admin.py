@@ -2,7 +2,6 @@ import csv
 import io
 import json
 from datetime import date, datetime, time
-from pathlib import Path
 
 import openpyxl
 from openpyxl.styles import Alignment, Font, PatternFill
@@ -13,13 +12,15 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.deps import require_roles
+from app.file_storage import store_file
 from app.models import AccessToken, Report, ReportHistory, User
 from app.report_scope import DISTRICT_NAMES, scope_reports_to_user
 from app.schemas import OfficerCreate, OfficerUpdate, ProvincialAdminCreate, StatisticUpdate, UserResponse
 from app.security import hash_password
+from app.routers.statistik import PATH_PERNIKAHAN, load_json_file
 
 router = APIRouter(prefix="/admin", tags=["Administrasi"])
-STATISTIC_FILE = Path(__file__).resolve().parents[1] / "data" / "pernikahan_dini.json"
+STATISTIC_FILE = PATH_PERNIKAHAN
 
 NAMA_KABUPATEN = DISTRICT_NAMES
 
@@ -277,7 +278,7 @@ def upsert_statistic(
     user: User = Depends(require_roles("admin_pemprov")),
 ):
     """Tambah atau perbarui data statistik pernikahan dini tahunan."""
-    data = json.loads(STATISTIC_FILE.read_text(encoding="utf-8")) if STATISTIC_FILE.exists() else []
+    data = load_json_file(STATISTIC_FILE)
     item = payload.model_dump()
     item["id"] = max((row.get("id", 0) for row in data), default=0) + 1
     for index, row in enumerate(data):
@@ -291,7 +292,13 @@ def upsert_statistic(
             break
     else:
         data.append(item)
-    STATISTIC_FILE.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    store_file(
+        "statistics/pernikahan_dini.json",
+        json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8"),
+        "application/json",
+        STATISTIC_FILE,
+        allow_overwrite=True,
+    )
     return {"status": "success", "data": item}
 
 

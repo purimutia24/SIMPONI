@@ -26,6 +26,39 @@ platform's secret settings, never in source control.
 
 To generate a signing key, run `python -c 'import secrets; print(secrets.token_urlsafe(48))'` and put its output in `.env`. Set `APP_ENV=production` in production; the API rejects a missing or short `SECRET_KEY` in that mode.
 
+## Deploy to Vercel
+
+Import the repository into Vercel and set **Root Directory** to `backend`.
+Vercel detects the FastAPI app in `app/main.py`; `.python-version` pins the
+Python runtime and `vercel.json` excludes local data, uploads, and test files
+from the function bundle.
+
+Create and connect a **private** Vercel Blob store to the project. Vercel
+provides `BLOB_STORE_ID` and its runtime identity when the store is connected.
+The backend stores report evidence, profile photos, and updated statistics in
+that private store. API responses provide signed download links that expire
+after five minutes.
+Do not use a public Blob store for these uploads.
+
+Set these environment variables for Production (and separate Preview values
+where appropriate):
+
+- `APP_ENV=production`
+- `DATABASE_URL`: the deployed TiDB `mysql+pymysql` URL, including its TLS
+  query parameters (SQLite is rejected on Vercel because its filesystem is
+  ephemeral)
+- `SECRET_KEY`: a unique random value of at least 32 characters
+- `FRONTEND_RESET_URL=https://simponi-frontend.vercel.app/reset-password`
+- `FRONTEND_VERIFY_URL=https://simponi-frontend.vercel.app/verify-email`
+- Email provider settings (`SMTP_*`, or `EMAIL_PROVIDER=resend`,
+  `RESEND_API_KEY`, and `EMAIL_FROM`) if registration and recovery emails are
+  enabled
+
+The CORS allowlist already includes the production frontend and the local Vite
+origins. For local Blob testing, link the backend project with the Vercel CLI
+and run it with `vercel dev` so the Blob development credentials are available.
+Use a separate private Blob store for Preview and Production data.
+
 ## SMTP password reset
 
 For Gmail, enable 2-Step Verification and create an App Password in the Google Account security settings. Use that App Password as `SMTP_PASSWORD`, not the regular Google account password. Set `SMTP_USER` and `SMTP_FROM` to the sending address, `SMTP_HOST=smtp.gmail.com`, and `SMTP_PORT=587` for STARTTLS. Port `465` uses implicit TLS. Never commit `.env` or paste its values into source code.

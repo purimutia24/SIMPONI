@@ -10,6 +10,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from app.deps import require_roles
+from app.file_storage import read_file
 
 load_dotenv()
 router = APIRouter()
@@ -42,6 +43,21 @@ def _load_json_file(path_string: str):
 
 
 def load_json_file(path: Path):
+    if path == PATH_PERNIKAHAN:
+        try:
+            content, _ = read_file(
+                "statistics/pernikahan_dini.json",
+                path,
+            )
+        except FileNotFoundError:
+            return deepcopy(_load_json_file(str(path)))
+        try:
+            return json.loads(content.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError) as error:
+            raise HTTPException(
+                status_code=500,
+                detail="Gagal membaca data statistik pernikahan dini",
+            ) from error
     return deepcopy(_load_json_file(str(path)))
 
 
@@ -186,7 +202,6 @@ def _load_simplified_geojson():
     return geojson
 
 
-@lru_cache(maxsize=32)
 def _build_peta_pernikahan_dini(
     tahun: int | None = None,
     kabupaten: str | None = None,

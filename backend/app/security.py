@@ -7,6 +7,7 @@ import time
 from datetime import datetime, timezone
 
 TOKEN_TTL_SECONDS = 60 * 60 * 12
+UPLOAD_URL_TTL_SECONDS = 5 * 60
 
 
 def hash_password(password: str) -> str:
@@ -32,13 +33,22 @@ def hash_token(token: str) -> str:
 
 def _secret() -> bytes:
     secret = os.getenv("SECRET_KEY")
+    is_production = (
+        os.getenv("APP_ENV", os.getenv("ENVIRONMENT", "")).lower()
+        in {"production", "prod"}
+        or os.getenv("VERCEL") == "1"
+    )
     if not secret:
-        if os.getenv("APP_ENV", "development").lower() == "production":
+        if is_production:
             raise RuntimeError("SECRET_KEY wajib dikonfigurasi di production")
         secret = "dev-only-change-this-secret"
-    if os.getenv("APP_ENV", "development").lower() == "production" and len(secret) < 32:
+    if is_production and len(secret) < 32:
         raise RuntimeError("SECRET_KEY production harus minimal 32 karakter")
     return secret.encode()
+
+
+def validate_secret_key() -> None:
+    _secret()
 
 
 def create_access_token(user_id: int) -> str:
@@ -66,3 +76,28 @@ def get_user_id_from_token(token: str) -> int | None:
         return int(user_text)
     except (ValueError, TypeError):
         return None
+
+
+def sign_upload_url(path: str) -> str:
+    if not path.startswith("uploads/") or "?" in path:
+        return path
+    filename = path.removeprefix("uploads/")
+    if not filename or "/" in filename or filename in {".", ".."}:
+        return path
+
+    expires_at = int(time.time()) + UPLOAD_URL_TTL_SECONDS
+    payload = f"{path}:{expires_at}"
+    signature = hmac.new(_secret(), payload.encode(), hashlib.sha256).hexdigest()
+    return f"{path}?expires={expires_at}&signature={signature}"
+
+
+def verify_upload_url(path: str, expires_at: int | None, signature: str | None) -> bool:
+    if expires_at is None or signature is None:
+        return False
+    now = int(time.time())
+    if expires_at <= now or expires_at > now + UPLOAD_URL_TTL_SECONDS:
+        return False
+
+    payload = f"{path}:{expires_at}"
+    expected = hmac.new(_secret(), payload.encode(), hashlib.sha256).hexdigest()
+    return hmac.compare_digest(signature, expected)

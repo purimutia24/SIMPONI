@@ -1,6 +1,8 @@
+import asyncio
 from datetime import datetime, timedelta
 from email.message import EmailMessage
 from email.utils import formataddr
+from mimetypes import guess_type
 import json
 import logging
 import os
@@ -18,6 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.deps import bearer_scheme, get_current_user
+from app.file_storage import store_file
 from app.models import AccessToken, User, utcnow
 from app.report_scope import DISTRICT_NAMES, district_code_from_name
 from app.schemas import ForgotPasswordRequest, LoginRequest, RegisterRequest, ResetPasswordRequest, TokenResponse, UserResponse, VerificationResponse
@@ -381,10 +384,17 @@ async def _update_profile(
         if extension not in {".jpg", ".jpeg", ".png", ".webp"}:
             raise HTTPException(status_code=422, detail="Foto harus JPG, PNG, atau WEBP")
         upload_dir = Path(__file__).resolve().parents[2] / "uploads"
-        upload_dir.mkdir(exist_ok=True)
         filename = f"profile-{user.id}-{secrets.token_hex(12)}{extension}"
-        (upload_dir / filename).write_bytes(content)
-        user.profile_photo = f"uploads/{filename}"
+        pathname = f"uploads/{filename}"
+        content_type = guess_type(filename)[0] or "application/octet-stream"
+        await asyncio.to_thread(
+            store_file,
+            pathname,
+            content,
+            content_type,
+            upload_dir / filename,
+        )
+        user.profile_photo = pathname
 
     db.commit()
     db.refresh(user)

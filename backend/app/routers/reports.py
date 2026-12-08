@@ -1,6 +1,7 @@
 import uuid
 import re
 from datetime import datetime
+from mimetypes import guess_type
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
@@ -9,6 +10,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.database import get_db
 from app.deps import get_current_user, require_roles
+from app.file_storage import delete_file, store_file
 from app.models import Report, ReportHistory, User, utcnow
 from app.report_scope import (
     DISTRICT_NAMES,
@@ -52,7 +54,6 @@ def save_upload(upload: UploadFile | None, allowed_extensions: set[str]) -> str 
             detail="Ukuran setiap file maksimal 2 MB",
         )
 
-    UPLOAD_DIR.mkdir(exist_ok=True)
     extension = Path(upload.filename).suffix.lower()
     if extension not in allowed_extensions:
         raise HTTPException(
@@ -60,8 +61,10 @@ def save_upload(upload: UploadFile | None, allowed_extensions: set[str]) -> str 
             detail=f"Jenis file tidak didukung. Gunakan: {', '.join(sorted(allowed_extensions))}",
         )
     unique_name = f"{uuid.uuid4().hex}{extension}"
-    (UPLOAD_DIR / unique_name).write_bytes(content)
-    return f"uploads/{unique_name}"
+    pathname = f"uploads/{unique_name}"
+    content_type = guess_type(unique_name)[0] or "application/octet-stream"
+    store_file(pathname, content, content_type, UPLOAD_DIR / unique_name)
+    return pathname
 
 
 @router.post("", response_model=ReportResponse, status_code=201)
@@ -175,21 +178,21 @@ def create_report(
                     detail="Ukuran setiap file maksimal 2 MB",
                 )
 
-    saved_paths: list[Path] = []
+    saved_uploads: list[str] = []
     try:
         if photo_upload and photo_upload.filename:
             foto_bukti_awal_path = save_upload(photo_upload, ALLOWED_PHOTO_EXTENSIONS)
-            saved_paths.append(UPLOAD_DIR / Path(foto_bukti_awal_path).name)
+            saved_uploads.append(foto_bukti_awal_path)
         else:
             foto_bukti_awal_path = None
         if document_upload and document_upload.filename:
             dokumen_pendukung_path = save_upload(document_upload, ALLOWED_DOCUMENT_EXTENSIONS)
-            saved_paths.append(UPLOAD_DIR / Path(dokumen_pendukung_path).name)
+            saved_uploads.append(dokumen_pendukung_path)
         else:
             dokumen_pendukung_path = None
     except OSError as error:
-        for path in saved_paths:
-            path.unlink(missing_ok=True)
+        for pathname in saved_uploads:
+            delete_file(pathname, UPLOAD_DIR / Path(pathname).name)
         raise HTTPException(status_code=503, detail="Bukti gagal disimpan di server") from error
 
     nama_perempuan_value = nama_perempuan.strip() if isinstance(nama_perempuan, str) else ""
@@ -218,8 +221,8 @@ def create_report(
         db.commit()
     except Exception:
         db.rollback()
-        for path in saved_paths:
-            path.unlink(missing_ok=True)
+        for pathname in saved_uploads:
+            delete_file(pathname, UPLOAD_DIR / Path(pathname).name)
         raise
     return load_report(db, report.id)
 
