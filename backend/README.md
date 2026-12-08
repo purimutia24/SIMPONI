@@ -22,7 +22,8 @@ The default database is local SQLite. To use MySQL, set `DATABASE_URL` in `.env`
 For TiDB Cloud, use a `mysql+pymysql` URL with TLS enabled. On Linux, supply
 the system CA bundle with `ssl_ca=/etc/ssl/certs/ca-certificates.crt` and
 `ssl_verify_cert=true`. Keep database credentials in `.env` or the deployment
-platform's secret settings, never in source control.
+platform's secret settings, never in source control. TiDB URLs using the
+`mysql://` scheme are automatically switched to the installed PyMySQL driver.
 
 To generate a signing key, run `python -c 'import secrets; print(secrets.token_urlsafe(48))'` and put its output in `.env`. Set `APP_ENV=production` in production; the API rejects a missing or short `SECRET_KEY` in that mode.
 

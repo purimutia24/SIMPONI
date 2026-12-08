@@ -11,9 +11,17 @@ env_path = BASE_DIR / ".env"
 load_dotenv(dotenv_path=env_path)
 
 # Mengambil URL MySQL
-SQLALCHEMY_DATABASE_URL = os.getenv(
-    "DATABASE_URL",
-    f"sqlite:///{BASE_DIR / 'simponi.db'}",
+def normalize_database_url(database_url: str) -> str:
+    if database_url.startswith("mysql://"):
+        return database_url.replace("mysql://", "mysql+pymysql://", 1)
+    return database_url
+
+
+SQLALCHEMY_DATABASE_URL = normalize_database_url(
+    os.getenv(
+        "DATABASE_URL",
+        f"sqlite:///{BASE_DIR / 'simponi.db'}",
+    )
 )
 
 def ensure_database_configured() -> None:
