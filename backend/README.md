@@ -55,8 +55,9 @@ where appropriate):
   `RESEND_API_KEY`, and `EMAIL_FROM`) if registration and recovery emails are
   enabled
 
-The CORS allowlist permits only `https://simponifrontend.vercel.app` and the
-local Vite origins `http://localhost:5173` and `http://127.0.0.1:5173`.
+The CORS allowlist permits `https://simponifrontend.vercel.app`,
+`https://simponi-frontend.vercel.app`, and the local Vite origins
+`http://localhost:5173` and `http://127.0.0.1:5173`.
 For local Blob testing, link the backend project with the Vercel CLI and run
 it with `vercel dev` so the Blob development credentials are available. Use a
 separate private Blob store for Preview and Production data.
@@ -125,7 +126,8 @@ hanya berisi metadata dan cuplikan feed (`title`, `link`, `source`,
 `description`, `published_at`, dan `image`); detail artikel tetap dibuka dari
 `link` sumber asli. URL dideduplikasi dan hasil diurutkan dari yang terbaru.
 Timeout feed dapat diubah melalui `NEWS_REQUEST_TIMEOUT`. CORS hanya
-mengizinkan `https://simponifrontend.vercel.app` dan frontend lokal pada
+mengizinkan `https://simponifrontend.vercel.app`,
+`https://simponi-frontend.vercel.app`, dan frontend lokal pada
 `http://localhost:5173` atau `http://127.0.0.1:5173`.
 
 ## Pusat Bantuan (FAQ)

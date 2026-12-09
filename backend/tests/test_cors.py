@@ -20,9 +20,10 @@ class CorsOriginTests(unittest.TestCase):
         )
         return response.headers.get("access-control-allow-origin")
 
-    def test_allows_current_production_and_local_frontends(self):
+    def test_allows_production_and_local_frontends(self):
         for origin in (
             "https://simponifrontend.vercel.app",
+            "https://simponi-frontend.vercel.app",
             "http://localhost:5173",
             "http://127.0.0.1:5173",
         ):
@@ -33,7 +34,6 @@ class CorsOriginTests(unittest.TestCase):
         for origin in (
             "https://evil.example",
             "https://preview-simponi.vercel.app",
-            "https://simponi-frontend.vercel.app",
         ):
             with self.subTest(origin=origin):
                 self.assertIsNone(self.preflight_origin(origin))
